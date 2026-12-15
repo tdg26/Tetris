@@ -2,6 +2,45 @@
 
 using namespace utils;
 
+#pragma region variables
+
+const std::vector<Piece> piecesTemplate{
+	Piece{
+		Pieces::I,
+		std::vector<int>{
+			0,0,0,0,
+			0,0,0,0,
+			1,1,1,1,
+			0,0,0,0
+		},
+		0, 0,
+		Color4f{ 0, 1, 0, 1 },
+	},
+	Piece{
+		Pieces::J,
+		std::vector<int>{
+			0,0,0,0,
+			1,0,0,0,
+			1,1,1,1,
+			0,0,0,0
+		},
+		0, 0,
+		Color4f{ 1, 0, 0, 1 },
+	},
+};
+
+const int rows{ 20 };
+const int cols{ 10 };
+const float blockSize{ g_WindowWidth / cols };
+Piece currentPiece{};
+std::vector<int> grid{};
+std::vector<Piece> pieces{};
+
+const float dropInterval{ 0.5 };
+float dropTimer{};
+
+#pragma endregion variables
+
 #pragma region gameFunctions
 
 // Load textures and initialize other resources here.
@@ -68,50 +107,92 @@ int RandomInRange(int min, int max) {
 }
 
 void Init() {
-	g_Grid.blocksArray.clear();
-	for (int row{}; row < g_Grid.rows; ++row) {
-		float y{ static_cast<float>(row) * g_BlockSize };
-		for (int col{}; col < g_Grid.cols; ++col) {
-			g_Grid.blocksArray.push_back(Block{
-				static_cast<float>(col)*g_BlockSize, y, g_BlockSize
-			});
+	grid.clear();
+	for (int row{}; row < rows; ++row) {
+		for (int col{}; col < cols; ++col) {
+			grid.push_back(-1);
 		}
 	}
+	NewPiece();
 }
 void DrawGrid() {
-	for (Block block : g_Grid.blocksArray) {
-		SetColor(g_White);
-		DrawRect(block.x, block.y, block.size, block.size);
+	
+	for (int row{}; row < rows; ++row) {
+		for (int col{}; col < cols; ++col) {
+			int cellInfo{ GetCell(row, col) };
+			if (cellInfo == -1) {
+				SetColor(g_White);
+			}
+			else {
+				SetColor(piecesTemplate[cellInfo].color);
+			}
+			DrawRect(col * blockSize, row * blockSize, blockSize, blockSize);
+		}
 	}
 }
 
 void NewPiece() {
-	Piece nPiece{ g_Pieces.at(RandomInRange(0, g_Pieces.size()-1)) };
-	g_ActivePieces.push_back(nPiece);
+	Piece nPiece{ piecesTemplate.at(RandomInRange(0, piecesTemplate.size() - 1)) };
+	currentPiece = nPiece;
 }
 
 void UpdatePieces(float dt) {
-	for (Piece& piece : g_ActivePieces) {
-		piece.position.y += 0.5f;
+	dropTimer += dt;
+	if (dropTimer >= dropInterval) {
+		dropTimer -= dropInterval;
+		MovePiece(0);
 	}
-	if (RandomInRange(0, 100) == 1) {
-		NewPiece();
+	//if (RandomInRange(0, 100) == 1) {
+	//	NewPiece();
+	//}
+}
+
+void DrawPieces() {
+	SetColor(currentPiece.color);
+	for (int idx{}; idx < static_cast<int>(currentPiece.matrix.size()); ++idx) {
+		if (currentPiece.matrix[idx] == 0) continue;
+		int col{ idx % 4 };
+		int row{ idx / 4 };
+		FillRect(
+			(currentPiece.col + col) * blockSize,
+			(currentPiece.row + row) * blockSize,
+			blockSize, blockSize
+		);
 	}
 }
-void DrawPieces() {
-	for (const Piece& piece : g_ActivePieces) {
-		for (int idx : piece.matrix) {
-			int value{ piece.matrix[idx] };
-			if (value == 0) continue;
-			if (idx <= 4) { // upper row
-				SetColor(piece.color);
-				FillRect(piece.position.x + idx * g_BlockSize, piece.position.y, g_BlockSize, g_BlockSize);
+
+void MovePiece(int direction) { // -1 = left, 0 = under, 1 = right
+	switch (direction) {
+	case 0: {
+				bool valid{ ValidateTranslation(currentPiece.row + 1, 0) };
+				std::cout << valid << std::endl;
+				if (valid) {
+					++currentPiece.row;
+				}
+				break;
 			}
-			else { // lower row
-				idx -= 5;
-				SetColor(piece.color);
-				FillRect(piece.position.x + idx * g_BlockSize, piece.position.y + g_BlockSize, g_BlockSize, g_BlockSize);
-			}
+	case -1:
+		break;
+	case 1:
+		break;
+	default:
+		break;
+	}
+}
+
+int GetCell(int row, int col) { // -2 = out of bounds; -1 = empty
+	if (col < 0 || row >= rows || col > cols) return -2;
+	return grid.at(row * cols + col);
+}
+
+bool ValidateTranslation(int pRow, int pCol) {
+	bool valid{ true };
+	for (int idx{}; idx < static_cast<int>(currentPiece.matrix.size()); ++idx) {
+		if (currentPiece.matrix[idx] == 0) continue;
+		int pColCell{ idx % 4 + pCol }; // potential column/row of one cell in the matrix
+		int pRowCell{ idx / 4 + pRow };
+		if (GetCell(pRowCell, pColCell) != -1) {
+			valid = false;
 		}
 	}
 }

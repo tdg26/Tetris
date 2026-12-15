@@ -12,15 +12,7 @@ float g_WindowHeight{ 600.f };
 
 #pragma endregion gameInformation
 
-#pragma region myStructs
-
-
-
-#pragma endregion
-
-#pragma region myVariables
-
-const Color4f g_White{ 1, 1, 1, 1 };
+#pragma region myEnums
 
 enum class Pieces {
 	I,
@@ -31,51 +23,25 @@ enum class Pieces {
 	Z,
 	T
 };
-struct Block {
-	float x;
-	float y;
-	float size;
-};
+
+#pragma endregion myEnums
+
+#pragma region myStructs
+
 struct Piece {
 	Pieces type;
 	std::vector<int> matrix;
-	Point2f position;
+	int col;
+	int row;
 	Color4f color;
-};
-std::vector<Piece> g_Pieces{
-	Piece{
-		Pieces::I,
-		std::vector<int>{
-			0,0,0,0, // upper row
-			1,1,1,1  // lower row
-		},
-		Point2f{},
-		Color4f{ 0, 1, 0, 1 },
-	},
-	Piece{
-		Pieces::J,
-		std::vector<int>{
-			1,0,0,0,
-			1,1,1,1
-		},
-		Point2f{},
-		Color4f{1, 0, 0, 1},
-	},
-};
-std::vector<Piece> g_ActivePieces{};
-struct Grid {
-	int rows;
-	int cols;
-	std::vector<Block> blocksArray;
+	Rectf rect;
 };
 
-const int g_Rows{ 20 };
-const int g_Cols{ 10 };
-const float g_BlockSize{ g_WindowWidth / g_Cols };
-Grid g_Grid{
-	g_Rows,
-	g_Cols
-};
+#pragma endregion myStructs
+
+#pragma region myVariables
+
+const Color4f g_White{ 1, 1, 1, 1 };
 
 #pragma endregion
 
@@ -103,5 +69,9 @@ void DrawGrid();
 void NewPiece();
 void UpdatePieces(float dt);
 void DrawPieces();
+void MovePiece(int direction);
+
+int GetCell(int row, int col);
+bool ValidateTranslation(int pRow, int pCol);
 
 #pragma endregion
