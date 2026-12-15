@@ -3,6 +3,7 @@
 #include "engine/pch.h"
 #include "vector"
 #include <iostream>
+#include <optional>
 
 #pragma region gameInformation
 
@@ -35,6 +36,7 @@ struct Piece {
 	int row;
 	Color4f color;
 	Rectf rect;
+	bool placed;
 };
 
 #pragma endregion myStructs
@@ -58,6 +60,7 @@ void OnKeyUpEvent(SDL_Keycode key);
 void OnMouseMotionEvent(const SDL_MouseMotionEvent& e);
 void OnMouseDownEvent(const SDL_MouseButtonEvent& e);
 void OnMouseUpEvent(const SDL_MouseButtonEvent& e);
+void UpdateInput(float dt);
 #pragma endregion inputHandling
 
 #pragma region myFunctionDeclarations
@@ -70,8 +73,10 @@ void NewPiece();
 void UpdatePieces(float dt);
 void DrawPieces();
 void MovePiece(int direction);
+void PlacePiece();
 
 int GetCell(int row, int col);
+void SetCell(int row, int col, int value);
 bool ValidateTranslation(int pRow, int pCol);
 
 #pragma endregion

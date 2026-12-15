@@ -32,12 +32,14 @@ const std::vector<Piece> piecesTemplate{
 const int rows{ 20 };
 const int cols{ 10 };
 const float blockSize{ g_WindowWidth / cols };
-Piece currentPiece{};
+std::optional<Piece> currentPiece{};
 std::vector<int> grid{};
 std::vector<Piece> pieces{};
 
 const float dropInterval{ 0.5 };
+const float inputInterval{ 0.1 };
 float dropTimer{};
+float inputTimer{};
 
 #pragma endregion variables
 
@@ -61,6 +63,7 @@ void Draw()
 void Update(float elapsedSec)
 {
 	UpdatePieces(elapsedSec);
+	UpdateInput(elapsedSec);
 }
 
 // Delete textures and free other resources here.
@@ -97,6 +100,26 @@ void OnMouseUpEvent(const SDL_MouseButtonEvent& e)
 {
 }
 
+void UpdateInput(float dt) {
+	inputTimer += dt;
+	if (inputTimer < inputInterval) {
+		return;
+	}
+	inputTimer -= inputInterval;
+
+	const Uint8* keys = SDL_GetKeyboardState(nullptr);
+	if (keys[SDL_SCANCODE_A]) {
+		MovePiece(-1);
+	}
+	else if (keys[SDL_SCANCODE_D]) {
+		MovePiece(1);
+	}
+
+	if (keys[SDL_SCANCODE_S]) {
+		MovePiece(0);
+	}
+}
+
 #pragma endregion inputHandling
 
 #pragma region myFunctionDefinitions
@@ -122,11 +145,12 @@ void DrawGrid() {
 			int cellInfo{ GetCell(row, col) };
 			if (cellInfo == -1) {
 				SetColor(g_White);
+				DrawRect(col * blockSize, row * blockSize, blockSize, blockSize);
 			}
 			else {
 				SetColor(piecesTemplate[cellInfo].color);
+				FillRect(col * blockSize, row * blockSize, blockSize, blockSize);
 			}
-			DrawRect(col * blockSize, row * blockSize, blockSize, blockSize);
 		}
 	}
 }
@@ -145,56 +169,88 @@ void UpdatePieces(float dt) {
 	//if (RandomInRange(0, 100) == 1) {
 	//	NewPiece();
 	//}
+	if (!currentPiece) {
+		NewPiece();
+	}
 }
 
 void DrawPieces() {
-	SetColor(currentPiece.color);
-	for (int idx{}; idx < static_cast<int>(currentPiece.matrix.size()); ++idx) {
-		if (currentPiece.matrix[idx] == 0) continue;
+	if (!currentPiece) return;
+	SetColor(currentPiece->color);
+	for (int idx{}; idx < static_cast<int>(currentPiece->matrix.size()); ++idx) {
+		if (currentPiece->matrix[idx] == 0) continue;
 		int col{ idx % 4 };
 		int row{ idx / 4 };
 		FillRect(
-			(currentPiece.col + col) * blockSize,
-			(currentPiece.row + row) * blockSize,
+			(currentPiece->col + col) * blockSize,
+			(currentPiece->row + row) * blockSize,
 			blockSize, blockSize
 		);
 	}
 }
+void PlacePiece() {
+	currentPiece->placed = true;
+	for (int idx{}; idx < static_cast<int>(currentPiece->matrix.size()); ++idx) {
+		if (currentPiece->matrix[idx] == 0) continue;
+		int row{ idx / 4 + currentPiece->row };
+		int col{ idx % 4 + currentPiece->col };
+		SetCell(row, col, static_cast<int>(currentPiece->type));
+	}
+	currentPiece.reset();
+}
 
 void MovePiece(int direction) { // -1 = left, 0 = under, 1 = right
+	if (currentPiece->placed || !currentPiece) return;
 	switch (direction) {
 	case 0: {
-				bool valid{ ValidateTranslation(currentPiece.row + 1, 0) };
-				std::cout << valid << std::endl;
-				if (valid) {
-					++currentPiece.row;
-				}
-				break;
-			}
-	case -1:
+		bool valid{ ValidateTranslation(currentPiece->row + 1, 0) };
+		if (valid) {
+			++currentPiece->row;
+		}
+		else {
+			PlacePiece();
+		}
 		break;
-	case 1:
+	}
+	case -1: {
+		bool valid{ ValidateTranslation(0, currentPiece->col - 1) };
+		if (valid) {
+			--currentPiece->col;
+		}
 		break;
+	}
+	case 1: {
+		bool valid{ ValidateTranslation(0, currentPiece->col + 1) };
+		if (valid) {
+			++currentPiece->col;
+		}
+		break;
+	}
 	default:
 		break;
 	}
 }
 
 int GetCell(int row, int col) { // -2 = out of bounds; -1 = empty
-	if (col < 0 || row >= rows || col > cols) return -2;
+	if (col < 0 || row >= rows || col >= cols) return -2;
 	return grid.at(row * cols + col);
+}
+
+void SetCell(int row, int col, int value) {
+	grid.at(row * cols + col) = value;
 }
 
 bool ValidateTranslation(int pRow, int pCol) {
 	bool valid{ true };
-	for (int idx{}; idx < static_cast<int>(currentPiece.matrix.size()); ++idx) {
-		if (currentPiece.matrix[idx] == 0) continue;
+	for (int idx{}; idx < static_cast<int>(currentPiece->matrix.size()); ++idx) {
+		if (currentPiece->matrix[idx] == 0) continue;
 		int pColCell{ idx % 4 + pCol }; // potential column/row of one cell in the matrix
 		int pRowCell{ idx / 4 + pRow };
 		if (GetCell(pRowCell, pColCell) != -1) {
 			valid = false;
 		}
 	}
+	return valid;
 }
 
 #pragma endregion
