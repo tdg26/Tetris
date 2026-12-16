@@ -21,7 +21,7 @@ const std::vector<Piece> piecesTemplate{
 		std::vector<int>{
 			0,0,0,0,
 			1,0,0,0,
-			1,1,1,1,
+			1,1,1,0,
 			0,0,0,0
 		},
 		0, 0,
@@ -109,14 +109,14 @@ void UpdateInput(float dt) {
 
 	const Uint8* keys = SDL_GetKeyboardState(nullptr);
 	if (keys[SDL_SCANCODE_A]) {
-		MovePiece(-1);
+		MovePiece(static_cast<MovementDirection>(-1));
 	}
 	else if (keys[SDL_SCANCODE_D]) {
-		MovePiece(1);
+		MovePiece(static_cast<MovementDirection>(1));
 	}
 
 	if (keys[SDL_SCANCODE_S]) {
-		MovePiece(0);
+		MovePiece(static_cast<MovementDirection>(0));
 	}
 }
 
@@ -148,7 +148,7 @@ void DrawGrid() {
 				DrawRect(col * blockSize, row * blockSize, blockSize, blockSize);
 			}
 			else {
-				SetColor(piecesTemplate[cellInfo].color);
+				SetColor(piecesTemplate.at(cellInfo).color);
 				FillRect(col * blockSize, row * blockSize, blockSize, blockSize);
 			}
 		}
@@ -164,7 +164,7 @@ void UpdatePieces(float dt) {
 	dropTimer += dt;
 	if (dropTimer >= dropInterval) {
 		dropTimer -= dropInterval;
-		MovePiece(0);
+		MovePiece(static_cast<MovementDirection>(0));
 	}
 	//if (RandomInRange(0, 100) == 1) {
 	//	NewPiece();
@@ -199,11 +199,11 @@ void PlacePiece() {
 	currentPiece.reset();
 }
 
-void MovePiece(int direction) { // -1 = left, 0 = under, 1 = right
-	if (currentPiece->placed || !currentPiece) return;
+void MovePiece(MovementDirection direction) { // -1 = left, 0 = under, 1 = right
+	if (!currentPiece || currentPiece->placed) return;
 	switch (direction) {
-	case 0: {
-		bool valid{ ValidateTranslation(currentPiece->row + 1, 0) };
+	case MovementDirection::under: {
+		bool valid{ ValidateTranslation(currentPiece->row + 1, currentPiece->col) };
 		if (valid) {
 			++currentPiece->row;
 		}
@@ -212,18 +212,21 @@ void MovePiece(int direction) { // -1 = left, 0 = under, 1 = right
 		}
 		break;
 	}
-	case -1: {
-		bool valid{ ValidateTranslation(0, currentPiece->col - 1) };
+	case MovementDirection::left: {
+		bool valid{ ValidateTranslation(currentPiece->row, currentPiece->col - 1) };
 		if (valid) {
 			--currentPiece->col;
 		}
 		break;
 	}
-	case 1: {
-		bool valid{ ValidateTranslation(0, currentPiece->col + 1) };
+	case MovementDirection::right: {
+		bool valid{ ValidateTranslation(currentPiece->row, currentPiece->col + 1) };
 		if (valid) {
 			++currentPiece->col;
 		}
+		break;
+	}
+	case MovementDirection::rotate: {
 		break;
 	}
 	default:
@@ -232,7 +235,7 @@ void MovePiece(int direction) { // -1 = left, 0 = under, 1 = right
 }
 
 int GetCell(int row, int col) { // -2 = out of bounds; -1 = empty
-	if (col < 0 || row >= rows || col >= cols) return -2;
+	if (row < 0 || col < 0 || row >= rows || col >= cols) { return -2; }
 	return grid.at(row * cols + col);
 }
 
@@ -241,16 +244,17 @@ void SetCell(int row, int col, int value) {
 }
 
 bool ValidateTranslation(int pRow, int pCol) {
-	bool valid{ true };
 	for (int idx{}; idx < static_cast<int>(currentPiece->matrix.size()); ++idx) {
 		if (currentPiece->matrix[idx] == 0) continue;
 		int pColCell{ idx % 4 + pCol }; // potential column/row of one cell in the matrix
 		int pRowCell{ idx / 4 + pRow };
 		if (GetCell(pRowCell, pColCell) != -1) {
-			valid = false;
+			//std::cout << "blocked at row " << pRowCell << " col " << pCol
+			//	<< " value " << GetCell(pRowCell, pColCell) << '\n';
+			return false;
 		}
 	}
-	return valid;
+	return true;
 }
 
 #pragma endregion

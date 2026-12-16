@@ -24,6 +24,12 @@ enum class Pieces {
 	Z,
 	T
 };
+enum class MovementDirection {
+	left = -1,
+	under = 0,
+	right = 1,
+	rotate = 2,
+};
 
 #pragma endregion myEnums
 
@@ -72,7 +78,7 @@ void DrawGrid();
 void NewPiece();
 void UpdatePieces(float dt);
 void DrawPieces();
-void MovePiece(int direction);
+void MovePiece(MovementDirection direction);
 void PlacePiece();
 
 int GetCell(int row, int col);
