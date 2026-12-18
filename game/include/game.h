@@ -38,11 +38,13 @@ enum class MovementDirection {
 struct Piece {
 	Pieces type;
 	std::vector<int> matrix;
+	std::vector<std::vector<int>> matrices;
 	int col;
 	int row;
 	Color4f color;
 	Rectf rect;
 	bool placed;
+	int rotationIndex;
 };
 
 #pragma endregion myStructs
@@ -84,5 +86,6 @@ void PlacePiece();
 int GetCell(int row, int col);
 void SetCell(int row, int col, int value);
 bool ValidateTranslation(int pRow, int pCol);
+bool ValidateRotation(const std::vector<int>& pMatrix);
 
 #pragma endregion
