@@ -18,6 +18,34 @@ const std::vector<Piece> piecesTemplate{
 		pieceMatrices[1][0],
 		pieceMatrices[1],
 		0, 0,
+		Color4f{ 1, 0.5, 0, 1 },
+	},
+	Piece{
+		Pieces::L,
+		pieceMatrices[2][0],
+		pieceMatrices[2],
+		0, 0,
+		Color4f{ 1, 0, 1, 1 },
+	},
+	Piece{
+		Pieces::O,
+		pieceMatrices[3][0],
+		pieceMatrices[3],
+		0, 0,
+		Color4f{ 0, 0.7, 1, 1 },
+	},
+	Piece{
+		Pieces::S,
+		pieceMatrices[4][0],
+		pieceMatrices[4],
+		0, 0,
+		Color4f{ 1, 1, 0, 1 },
+	},
+	Piece{
+		Pieces::T,
+		pieceMatrices[5][0],
+		pieceMatrices[5],
+		0, 0,
 		Color4f{ 1, 0, 0, 1 },
 	},
 };
@@ -29,12 +57,19 @@ std::optional<Piece> currentPiece{};
 std::vector<int> grid{};
 std::vector<Piece> pieces{};
 
-const float dropInterval{ 0.5 };
-const float inputInterval{ 0.5 };
-float dropTimer{};
-float inputTimer{};
+float totalTime{};
 
-// to do: std unordered map with WASD/arrow keys as the keys and a vector as the value containing a boolean describing the held state and a float for the amount of time its being held
+const float dropInterval{ 0.5f };
+float dropTimer{};
+
+const std::vector<int> columnOffsets{ 0, 1, -1, 2, -2 };
+
+std::unordered_map<SDL_Scancode, Input> input = {
+	{ SDL_Scancode::SDL_SCANCODE_W, Input{ MovementDirection::rotate, 0.35f, 0.12f } },
+	{ SDL_Scancode::SDL_SCANCODE_A, Input{ MovementDirection::left, 0.1f, 0.05f } },
+	{ SDL_Scancode::SDL_SCANCODE_S, Input{ MovementDirection::under, 0.05f, 0.05f } },
+	{ SDL_Scancode::SDL_SCANCODE_D, Input{ MovementDirection::right, 0.1f, 0.05f } },
+};
 
 #pragma endregion variables
 
@@ -57,6 +92,7 @@ void Draw()
 // Handle gameplay, movement and collisions here.
 void Update(float elapsedSec)
 {
+	totalTime += elapsedSec;
 	UpdatePieces(elapsedSec);
 	UpdateInput(elapsedSec);
 }
@@ -96,25 +132,24 @@ void OnMouseUpEvent(const SDL_MouseButtonEvent& e)
 }
 
 void UpdateInput(float dt) {
-	inputTimer += dt;
-	if (inputTimer < inputInterval) {
-		return;
-	}
-	inputTimer -= inputInterval;
-
 	const Uint8* keys = SDL_GetKeyboardState(nullptr);
-	if (keys[SDL_SCANCODE_A]) {
-		MovePiece(MovementDirection::left);
-	}
-	else if (keys[SDL_SCANCODE_D]) {
-		MovePiece(MovementDirection::right);
-	}
-
-	if (keys[SDL_SCANCODE_S]) {
-		MovePiece(MovementDirection::under);
-	}
-	if (keys[SDL_SCANCODE_W]) {
-		MovePiece(MovementDirection::rotate);
+	for (std::pair<const SDL_Scancode, Input>& n : input) {
+		if (!keys[n.first]) {
+			n.second.holding = false;
+			continue;
+		}
+		if (!n.second.holding) { // fresh press
+			n.second.holding = true;
+			n.second.cooldown = n.second.initialDelay;
+			MovePiece(n.second.direction);
+		}
+		else { // held press
+			n.second.cooldown -= dt;
+			if (n.second.cooldown <= 0.f) {
+				n.second.cooldown += n.second.repeatInterval;
+				MovePiece(n.second.direction);
+			}
+		}
 	}
 }
 
@@ -146,6 +181,7 @@ void DrawGrid() {
 				//DrawRect(col * blockSize, row * blockSize, blockSize, blockSize);
 			}
 			else {
+				std::cout << cellInfo << std::endl;
 				SetColor(piecesTemplate.at(cellInfo).color);
 				FillRect(col * blockSize, row * blockSize, blockSize, blockSize);
 			}
@@ -226,13 +262,18 @@ void MovePiece(MovementDirection direction) { // -1 = left, 0 = under, 1 = right
 	}
 	case MovementDirection::rotate: {
 		int nextMatrixIndex{ currentPiece->rotationIndex + 1 };
-		if (nextMatrixIndex >= currentPiece->matrices.size()) {
+		if (nextMatrixIndex >= static_cast<int>(currentPiece->matrices.size())) {
 			nextMatrixIndex = 0;
 		}
-		bool valid{ ValidateRotation(currentPiece->matrices[nextMatrixIndex]) };
-		if (valid) {
-			currentPiece->matrix = currentPiece->matrices[nextMatrixIndex];
-			currentPiece->rotationIndex = nextMatrixIndex;
+		const std::vector<int>& nextMatrix{ currentPiece->matrices[nextMatrixIndex] };
+		for (int offset : columnOffsets) {
+			int testCol{ currentPiece->col + offset };
+			if (ValidateMatrix(nextMatrix, currentPiece->row, testCol)) {
+				currentPiece->col = testCol;
+				currentPiece->matrix = nextMatrix;
+				currentPiece->rotationIndex = nextMatrixIndex;
+				break;
+			}
 		}
 		break;
 	}
@@ -270,8 +311,18 @@ bool ValidateRotation(const std::vector<int>& pMatrix) {
 		int pColCell{ idx % 4 + currentPiece->col };
 		int pRowCell{ idx / 4 + currentPiece->row };
 		if (GetCell(pRowCell, pColCell) != -1) {
-			//std::cout << "blocked at row " << pRowCell << " col " << pCol
-			//	<< " value " << GetCell(pRowCell, pColCell) << '\n';
+			return false;
+		}
+	}
+	return true;
+}
+
+bool ValidateMatrix(const std::vector<int>& pMatrix, int pRow, int pCol) {
+	for (int idx{}; idx < static_cast<int>(pMatrix.size()); ++idx) {
+		if (pMatrix[idx] == 0) continue;
+		int pColCell{ idx % 4 + pCol };
+		int pRowCell{ idx / 4 + pRow };
+		if (GetCell(pRowCell, pColCell) != -1) {
 			return false;
 		}
 	}

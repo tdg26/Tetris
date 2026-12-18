@@ -2,6 +2,7 @@
 
 #include "engine/pch.h"
 #include "vector"
+#include <unordered_map>
 #include <iostream>
 #include <optional>
 
@@ -46,6 +47,13 @@ struct Piece {
 	bool placed;
 	int rotationIndex;
 };
+struct Input {
+	MovementDirection direction;
+	float initialDelay;
+	float repeatInterval;
+	bool holding;
+	float cooldown;
+};
 
 #pragma endregion myStructs
 
@@ -87,5 +95,6 @@ int GetCell(int row, int col);
 void SetCell(int row, int col, int value);
 bool ValidateTranslation(int pRow, int pCol);
 bool ValidateRotation(const std::vector<int>& pMatrix);
+bool ValidateMatrix(const std::vector<int>& pMatrix, int pRow, int pCol);
 
 #pragma endregion
