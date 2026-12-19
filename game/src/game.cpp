@@ -48,6 +48,13 @@ const std::vector<Piece> piecesTemplate{
 		0, 0,
 		Color4f{ 1, 0, 0, 1 },
 	},
+	Piece{
+		Pieces::Z,
+		pieceMatrices[6][0],
+		pieceMatrices[6],
+		0, 0,
+		Color4f{ 0, 0, 1, 1 },
+	},
 };
 
 const int rows{ 20 };
@@ -69,6 +76,7 @@ std::unordered_map<SDL_Scancode, Input> input = {
 	{ SDL_Scancode::SDL_SCANCODE_A, Input{ MovementDirection::left, 0.1f, 0.05f } },
 	{ SDL_Scancode::SDL_SCANCODE_S, Input{ MovementDirection::under, 0.05f, 0.05f } },
 	{ SDL_Scancode::SDL_SCANCODE_D, Input{ MovementDirection::right, 0.1f, 0.05f } },
+	{ SDL_Scancode::SDL_SCANCODE_SPACE, Input{ MovementDirection::hardDrop, 0.5f, 1.f } },
 };
 
 #pragma endregion variables
@@ -181,7 +189,7 @@ void DrawGrid() {
 				//DrawRect(col * blockSize, row * blockSize, blockSize, blockSize);
 			}
 			else {
-				std::cout << cellInfo << std::endl;
+				//std::cout << cellInfo << std::endl;
 				SetColor(piecesTemplate.at(cellInfo).color);
 				FillRect(col * blockSize, row * blockSize, blockSize, blockSize);
 			}
@@ -190,8 +198,8 @@ void DrawGrid() {
 }
 
 void NewPiece() {
-	Piece nPiece{ piecesTemplate.at(RandomInRange(0, piecesTemplate.size() - 1)) };
-	currentPiece = nPiece;
+	const Piece * nPiece{ &piecesTemplate.at(RandomInRange(0, piecesTemplate.size() - 1)) };
+	currentPiece = *nPiece;
 }
 
 void UpdatePieces(float dt) {
@@ -277,6 +285,13 @@ void MovePiece(MovementDirection direction) { // -1 = left, 0 = under, 1 = right
 		}
 		break;
 	}
+	case MovementDirection::hardDrop: {
+		while (ValidateTranslation(currentPiece->row + 1, currentPiece->col)) {
+			++currentPiece->row;
+		}
+		PlacePiece();
+		break;
+	}
 	default:
 		break;
 	}
@@ -288,6 +303,10 @@ int GetCell(int row, int col) { // -2 = out of bounds; -1 = empty
 }
 
 void SetCell(int row, int col, int value) {
+	if (row * cols + col > rows * cols) {
+		std::cout << "out of range\n";
+		return;
+	}
 	grid.at(row * cols + col) = value;
 }
 

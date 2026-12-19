@@ -145,4 +145,31 @@ const std::vector<std::vector<std::vector<int>>> pieceMatrices{
 			0, 0, 0, 0
 		},
 	},
+	// Z
+	std::vector<std::vector<int>>{
+		std::vector<int>{
+			1, 1, 0, 0,
+			0, 1, 1, 0,
+			0, 0, 0, 0,
+			0, 0, 0, 0
+		},
+		std::vector<int>{
+			0, 0, 0, 1,
+			0, 0, 1, 1,
+			0, 0, 1, 0,
+			0, 0, 0, 0
+		},
+		std::vector<int>{
+			0, 0, 0, 0,
+			0, 1, 1, 0,
+			0, 0, 1, 1,
+			0, 0, 0, 0,
+		},
+		std::vector<int>{
+			0, 0, 0, 0,
+			0, 0, 1, 0,
+			0, 1, 1, 0,
+			0, 1, 0, 0,
+		},
+	},
 };

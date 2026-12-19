@@ -30,6 +30,7 @@ enum class MovementDirection {
 	under = 0,
 	right = 1,
 	rotate = 2,
+	hardDrop = 3
 };
 
 #pragma endregion myEnums
@@ -40,8 +41,8 @@ struct Piece {
 	Pieces type;
 	std::vector<int> matrix;
 	std::vector<std::vector<int>> matrices;
-	int col;
-	int row;
+	int col = 3;
+	int row = -1;
 	Color4f color;
 	Rectf rect;
 	bool placed;
