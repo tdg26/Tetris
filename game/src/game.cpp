@@ -59,15 +59,26 @@ const std::vector<Piece> piecesTemplate{
 
 const int rows{ 20 };
 const int cols{ 10 };
+const int maxRow{ 4 };
 const float blockSize{ g_WindowWidth / cols };
 std::optional<Piece> currentPiece{};
 std::vector<int> grid{};
 std::vector<Piece> pieces{};
 
+Player plr{};
+int displayedScore{ 0 };
+utils::Texture scoreTexture{};
+const std::string scoreFont{ "./fonts/papyrus.ttf" };
+
 float totalTime{};
 
 const float dropInterval{ 0.5f };
 float dropTimer{};
+
+const float lockDelay{ 0.5f };
+float lockTimer{};
+
+float sineF{}; // rapidly changing 0-1 float based on a sin function to add the transparnecy flashing on pieces that can't drop further but aren't locked in place yet
 
 const std::vector<int> columnOffsets{ 0, 1, -1, 2, -2 };
 
@@ -86,6 +97,7 @@ std::unordered_map<SDL_Scancode, Input> input = {
 // Load textures and initialize other resources here.
 void Start() {
 	std::srand(static_cast<unsigned int>(time(nullptr)));
+	LoadResources();
 	Init();
 }
 
@@ -94,7 +106,7 @@ void Draw()
 {
 	ClearBackground(0, 0, 0); // Clear the background with a default color
 	DrawGrid();
-	DrawPieces();
+	DrawPiece();
 }
 
 // Handle gameplay, movement and collisions here.
@@ -103,11 +115,14 @@ void Update(float elapsedSec)
 	totalTime += elapsedSec;
 	UpdatePieces(elapsedSec);
 	UpdateInput(elapsedSec);
+	UpdateLock(elapsedSec);
+	UpdateSin();
+	UpdateScoreTexture();
 }
 
 // Delete textures and free other resources here.
-void End()
-{
+void End() {
+	FreeResources();
 }
 
 #pragma endregion gameFunctions
@@ -172,6 +187,8 @@ int RandomInRange(int min, int max) {
 
 void Init() {
 	grid.clear();
+	pieces.clear();
+	currentPiece.reset();
 	for (int row{}; row < rows; ++row) {
 		for (int col{}; col < cols; ++col) {
 			grid.push_back(-1);
@@ -180,8 +197,11 @@ void Init() {
 	NewPiece();
 }
 void DrawGrid() {
-	
 	for (int row{}; row < rows; ++row) {
+		if (row == maxRow) {
+			SetColor(1, 0, 0);
+			DrawLine(0.f, row * blockSize, g_WindowWidth, row * blockSize);
+		}
 		for (int col{}; col < cols; ++col) {
 			int cellInfo{ GetCell(row, col) };
 			if (cellInfo == -1) {
@@ -190,6 +210,8 @@ void DrawGrid() {
 			}
 			else {
 				//std::cout << cellInfo << std::endl;
+				//std::cout << "Draw grid\n";
+				//PrintColor(piecesTemplate.at(cellInfo).color);
 				SetColor(piecesTemplate.at(cellInfo).color);
 				FillRect(col * blockSize, row * blockSize, blockSize, blockSize);
 			}
@@ -198,15 +220,14 @@ void DrawGrid() {
 }
 
 void NewPiece() {
-	const Piece * nPiece{ &piecesTemplate.at(RandomInRange(0, piecesTemplate.size() - 1)) };
-	currentPiece = *nPiece;
+	currentPiece = piecesTemplate.at(RandomInRange(0, piecesTemplate.size() - 1));
 }
 
 void UpdatePieces(float dt) {
 	dropTimer += dt;
 	if (dropTimer >= dropInterval) {
 		dropTimer -= dropInterval;
-		MovePiece(static_cast<MovementDirection>(0));
+		MovePiece(MovementDirection::gravity);
 	}
 	//if (RandomInRange(0, 100) == 1) {
 	//	NewPiece();
@@ -216,9 +237,18 @@ void UpdatePieces(float dt) {
 	}
 }
 
-void DrawPieces() {
+void DrawPiece() {
 	if (!currentPiece) return;
-	SetColor(currentPiece->color);
+	
+	if (currentPiece->grounded && lockTimer > 0.2f) { 
+		// if the piece can't go any further and the user didn't press S or space immediately to drop it, then flash the piece opacity using the sine value
+		SetColor(currentPiece->color.r, currentPiece->color.g, currentPiece->color.b, sineF);
+	}
+	else {
+		SetColor(currentPiece->color);
+	}
+	//std::cout << "Draw piece:\n";
+	//PrintColor(currentPiece->color);
 	for (int idx{}; idx < static_cast<int>(currentPiece->matrix.size()); ++idx) {
 		if (currentPiece->matrix[idx] == 0) continue;
 		int col{ idx % 4 };
@@ -238,19 +268,85 @@ void PlacePiece() {
 		int col{ idx % 4 + currentPiece->col };
 		SetCell(row, col, static_cast<int>(currentPiece->type));
 	}
+	ClearFullRows();
+	bool lost{ CheckLoss(currentPiece->matrix) };
+	if (lost) return;
 	currentPiece.reset();
 }
-
+void ClearFullRows() {
+	for (int row{ rows - 1 }; row >= 0; ) {
+		bool full{ true };
+		for (int col{}; col < cols; ++col) {
+			if (GetCell(row, col) < 0) { 
+				full = false; 
+				break; 
+			}
+		}
+		if (full) {
+			for (int r{ row }; r > 0; --r) {
+				for (int col{}; col < cols; ++col) {
+					SetCell(r, col, GetCell(r - 1, col));
+				}
+			}
+			for (int col{}; col < cols; ++col) {
+				SetCell(0, col, -1);
+			}
+		}
+		else {
+			--row;
+		}
+	}
+}
+bool CheckLoss(const std::vector<int>& matrix) {
+	bool lost{};
+	for (int idx{}; idx < static_cast<int>(matrix.size()); ++idx) {
+		if (matrix[idx] == 0) continue;
+		int row{ idx / 4 + currentPiece->row };
+		if (row <= maxRow) {
+			lost = true;
+			break;
+		}
+	}
+	//std::cout << lost << std::endl;
+	if (lost) {
+		Init();
+		return true;
+	}
+	return false;
+}
+void UpdateLock(float dt) {
+	if (!currentPiece) return;
+	if (IsGrounded()) {
+		currentPiece->grounded = true;
+		lockTimer += dt;
+		if (lockTimer >= lockDelay) {
+			PlacePiece();
+			lockTimer = 0.f;
+		}
+	}
+	else {
+		currentPiece->grounded = false;
+		lockTimer = 0.f;
+	}
+}
+bool IsGrounded() {
+	return !ValidateTranslation(currentPiece->row + 1, currentPiece->col);
+}
 void MovePiece(MovementDirection direction) { // -1 = left, 0 = under, 1 = right
 	if (!currentPiece || currentPiece->placed) return;
 	switch (direction) {
 	case MovementDirection::under: {
-		bool valid{ ValidateTranslation(currentPiece->row + 1, currentPiece->col) };
-		if (valid) {
+		if (ValidateTranslation(currentPiece->row + 1, currentPiece->col)) {
 			++currentPiece->row;
 		}
 		else {
 			PlacePiece();
+		}
+		break;
+	}
+	case MovementDirection::gravity: {
+		if (ValidateTranslation(currentPiece->row + 1, currentPiece->col)) {
+			++currentPiece->row;
 		}
 		break;
 	}
@@ -346,6 +442,37 @@ bool ValidateMatrix(const std::vector<int>& pMatrix, int pRow, int pCol) {
 		}
 	}
 	return true;
+}
+
+void LoadResources() {
+	
+}
+void FreeResources() {
+}
+
+void UpdateScoreTexture() {
+	if (plr.score == displayedScore) return;
+	displayedScore = plr.score;
+	DeleteTexture(scoreTexture);
+	TextureFromString(std::to_string(plr.score), scoreFont, 20, g_White, scoreTexture);
+}
+
+void PrintColor(const Color4f& color) {
+	std::cout << color.r << ", " << color.g << ", " << color.b << std::endl;
+}
+
+void UpdateSin() {
+	sineF = sinf(10.f * totalTime) / 5.f + 0.5f;
+}
+
+float Clampf(float n, float min, float max) {
+	if (n > max) {
+		n = max;
+	}
+	else if (n < min) {
+		n = min;
+	}
+	return n;
 }
 
 #pragma endregion

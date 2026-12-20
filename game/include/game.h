@@ -22,15 +22,16 @@ enum class Pieces {
 	L,
 	O,
 	S,
-	Z,
-	T
+	T,
+	Z
 };
 enum class MovementDirection {
 	left = -1,
 	under = 0,
 	right = 1,
 	rotate = 2,
-	hardDrop = 3
+	hardDrop = 3,
+	gravity = 4,
 };
 
 #pragma endregion myEnums
@@ -47,6 +48,7 @@ struct Piece {
 	Rectf rect;
 	bool placed;
 	int rotationIndex;
+	bool grounded;
 };
 struct Input {
 	MovementDirection direction;
@@ -54,6 +56,10 @@ struct Input {
 	float repeatInterval;
 	bool holding;
 	float cooldown;
+};
+struct Player {
+	int score;
+	int hiScore;
 };
 
 #pragma endregion myStructs
@@ -88,14 +94,26 @@ void Init();
 void DrawGrid();
 void NewPiece();
 void UpdatePieces(float dt);
-void DrawPieces();
+void DrawPiece();
+bool IsGrounded();
 void MovePiece(MovementDirection direction);
 void PlacePiece();
+void UpdateLock(float dt);
+void ClearFullRows();
+bool CheckLoss(const std::vector<int>& matrix);
 
 int GetCell(int row, int col);
 void SetCell(int row, int col, int value);
 bool ValidateTranslation(int pRow, int pCol);
 bool ValidateRotation(const std::vector<int>& pMatrix);
 bool ValidateMatrix(const std::vector<int>& pMatrix, int pRow, int pCol);
+
+void LoadResources();
+void FreeResources();
+void UpdateScoreTexture();
+
+void PrintColor(const Color4f& color);
+void UpdateSin();
+float Clampf(float n, float min, float max);
 
 #pragma endregion
