@@ -57,18 +57,25 @@ const std::vector<Piece> piecesTemplate{
 	},
 };
 
-const int rows{ 20 };
+const int rows{ 23 };
 const int cols{ 10 };
-const int maxRow{ 4 };
+const int maxRow{ 3 };
+bool paused{};
 const float blockSize{ g_WindowWidth / cols };
 std::optional<Piece> currentPiece{};
 std::vector<int> grid{};
 std::vector<Piece> pieces{};
 
 Player plr{};
-int displayedScore{ 0 };
+int displayedScore{ -1 };
+int displayedHiScore{ -1 };
 utils::Texture scoreTexture{};
-const std::string scoreFont{ "./fonts/papyrus.ttf" };
+utils::Texture hiScoreTexture{};
+const std::string scoreFont{ "./fonts/Arial.ttf" };
+const Point2f scorePos{ blockSize * 5.f, 82.f };
+const Point2f hiScorePos{ blockSize * 5.f, 120.f };
+const int scoreSize{ 60 };
+const int hiScoreSize{ 20 };
 
 float totalTime{};
 
@@ -90,6 +97,27 @@ std::unordered_map<SDL_Scancode, Input> input = {
 	{ SDL_Scancode::SDL_SCANCODE_SPACE, Input{ MovementDirection::hardDrop, 0.5f, 1.f } },
 };
 
+std::vector<Button> buttons{
+	Button{
+		"New game",
+		g_White,
+		ButtonAction::newGame,
+		Point2f{ 30.f, 30.f },
+		0.18f,
+		"./sprites/new game.png",
+		"./sprites/new game.png",
+	},
+	Button{
+		"Pause",
+		g_White,
+		ButtonAction::pause,
+		Point2f{g_WindowWidth - 30.f, 30.f},
+		0.18f,
+		"./sprites/pause.png",
+		"./sprites/play.png",
+	}
+};
+
 #pragma endregion variables
 
 #pragma region gameFunctions
@@ -107,17 +135,19 @@ void Draw()
 	ClearBackground(0, 0, 0); // Clear the background with a default color
 	DrawGrid();
 	DrawPiece();
+	DrawHud();
 }
 
 // Handle gameplay, movement and collisions here.
 void Update(float elapsedSec)
 {
 	totalTime += elapsedSec;
+	if (paused) return;
 	UpdatePieces(elapsedSec);
 	UpdateInput(elapsedSec);
 	UpdateLock(elapsedSec);
 	UpdateSin();
-	UpdateScoreTexture();
+	UpdateHud();
 }
 
 // Delete textures and free other resources here.
@@ -150,8 +180,30 @@ void OnMouseDownEvent(const SDL_MouseButtonEvent& e)
 }
 
 // Called once when a mouse button is released.
-void OnMouseUpEvent(const SDL_MouseButtonEvent& e)
-{
+void OnMouseUpEvent(const SDL_MouseButtonEvent& e) {
+	for (Button& btn : buttons) {
+		float width{ btn.icon.width * btn.size };
+		float height{ btn.icon.height * btn.size };
+		if (!IsPointInRect(e.x, e.y, btn.position.x - width / 2.f, btn.position.y - height / 2.f, width, height)) return;
+		std::cout << "clicked " << btn.name << std::endl;
+		switch (btn.action) {
+		case ButtonAction::newGame:
+			UpdateHiScore();
+			Init();
+			break;
+		case ButtonAction::pause:
+			paused = !paused;
+			break;
+		default:
+			break;
+		}
+		if (btn.currIcon == 1) {
+			btn.currIcon = 2;
+		}
+		else {
+			btn.currIcon = 1;
+		}
+	}
 }
 
 void UpdateInput(float dt) {
@@ -221,6 +273,8 @@ void DrawGrid() {
 
 void NewPiece() {
 	currentPiece = piecesTemplate.at(RandomInRange(0, piecesTemplate.size() - 1));
+	currentPiece->row = -1;
+	currentPiece->col = 3;
 }
 
 void UpdatePieces(float dt) {
@@ -240,7 +294,7 @@ void UpdatePieces(float dt) {
 void DrawPiece() {
 	if (!currentPiece) return;
 	
-	if (currentPiece->grounded && lockTimer > 0.2f) { 
+	if (currentPiece->grounded && lockTimer > 0.1f) { 
 		// if the piece can't go any further and the user didn't press S or space immediately to drop it, then flash the piece opacity using the sine value
 		SetColor(currentPiece->color.r, currentPiece->color.g, currentPiece->color.b, sineF);
 	}
@@ -268,21 +322,24 @@ void PlacePiece() {
 		int col{ idx % 4 + currentPiece->col };
 		SetCell(row, col, static_cast<int>(currentPiece->type));
 	}
+	AddScore(Scores::place);
 	ClearFullRows();
 	bool lost{ CheckLoss(currentPiece->matrix) };
 	if (lost) return;
 	currentPiece.reset();
 }
 void ClearFullRows() {
+	int cleared{};
 	for (int row{ rows - 1 }; row >= 0; ) {
 		bool full{ true };
 		for (int col{}; col < cols; ++col) {
-			if (GetCell(row, col) < 0) { 
-				full = false; 
-				break; 
+			if (GetCell(row, col) < 0) {
+				full = false;
+				break;
 			}
 		}
 		if (full) {
+			++cleared;
 			for (int r{ row }; r > 0; --r) {
 				for (int col{}; col < cols; ++col) {
 					SetCell(r, col, GetCell(r - 1, col));
@@ -294,6 +351,11 @@ void ClearFullRows() {
 		}
 		else {
 			--row;
+		}
+	}
+	if (cleared > 0) {
+		for (int i{}; i < cleared; ++i) {
+			AddScore(Scores::rowClear);
 		}
 	}
 }
@@ -309,10 +371,16 @@ bool CheckLoss(const std::vector<int>& matrix) {
 	}
 	//std::cout << lost << std::endl;
 	if (lost) {
+		UpdateHiScore();
 		Init();
 		return true;
 	}
 	return false;
+}
+void UpdateHiScore() {
+	if (plr.score > plr.hiScore) {
+		plr.hiScore = plr.score;
+	}
 }
 void UpdateLock(float dt) {
 	if (!currentPiece) return;
@@ -338,6 +406,7 @@ void MovePiece(MovementDirection direction) { // -1 = left, 0 = under, 1 = right
 	case MovementDirection::under: {
 		if (ValidateTranslation(currentPiece->row + 1, currentPiece->col)) {
 			++currentPiece->row;
+			AddScore(Scores::drop);
 		}
 		else {
 			PlacePiece();
@@ -445,16 +514,52 @@ bool ValidateMatrix(const std::vector<int>& pMatrix, int pRow, int pCol) {
 }
 
 void LoadResources() {
-	
+	for (Button& n : buttons) {
+		TextureFromFile(n.iconStr, n.icon);
+		TextureFromFile(n.icon2Str, n.icon2);
+	}
 }
 void FreeResources() {
+	for (Button& n : buttons) {
+		DeleteTexture(n.icon);
+		DeleteTexture(n.icon2);
+	}
 }
 
-void UpdateScoreTexture() {
-	if (plr.score == displayedScore) return;
-	displayedScore = plr.score;
-	DeleteTexture(scoreTexture);
-	TextureFromString(std::to_string(plr.score), scoreFont, 20, g_White, scoreTexture);
+void UpdateHud() {
+	if (plr.score != displayedScore){
+		displayedScore = plr.score;
+		DeleteTexture(scoreTexture);
+		TextureFromString(std::to_string(plr.score), scoreFont, scoreSize, g_White, scoreTexture);
+	}
+	if (plr.hiScore != displayedHiScore) {
+		displayedHiScore = plr.hiScore;
+		DeleteTexture(hiScoreTexture);
+		std::string hsStr = "High score: " + std::to_string(plr.hiScore);
+		TextureFromString(hsStr, scoreFont, hiScoreSize, g_White, hiScoreTexture);
+	}
+}
+
+void AddScore(Scores add) {
+	plr.score += static_cast<int>(add);
+}
+
+void DrawHud() {
+	DrawTexture(scoreTexture, Rectf{ scorePos.x - scoreTexture.width / 2.f, scorePos.y - scoreTexture.height, scoreTexture.width, scoreTexture.height });
+	DrawTexture(hiScoreTexture, Rectf{ hiScorePos.x - hiScoreTexture.width / 2.f, hiScorePos.y - hiScoreTexture.height, hiScoreTexture.width, hiScoreTexture.height });
+	for (Button& n : buttons) {
+		utils::Texture currIcon{};
+		if (n.currIcon == 1) {
+			currIcon = n.icon;
+		}
+		else {
+			currIcon = n.icon2;
+		}
+		const float width{ currIcon.width *= n.size };
+		const float height{ currIcon.height *= n.size };
+		DrawTexture(currIcon, Rectf{ n.position.x - width / 2.f, n.position.y - height / 2.f, width, height });
+		//DeleteTexture(currIcon);
+	}
 }
 
 void PrintColor(const Color4f& color) {

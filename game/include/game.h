@@ -10,7 +10,7 @@
 
 std::string g_WindowTitle{ "Tetris" };
 float g_WindowWidth{ 300.f };
-float g_WindowHeight{ 600.f };
+float g_WindowHeight{ 690.f };
 
 #pragma endregion gameInformation
 
@@ -33,6 +33,15 @@ enum class MovementDirection {
 	hardDrop = 3,
 	gravity = 4,
 };
+enum class Scores {
+	drop = 1,
+	place = 10,
+	rowClear = 85
+};
+enum class ButtonAction {
+	newGame,
+	pause
+};
 
 #pragma endregion myEnums
 
@@ -42,8 +51,8 @@ struct Piece {
 	Pieces type;
 	std::vector<int> matrix;
 	std::vector<std::vector<int>> matrices;
-	int col = 3;
-	int row = -1;
+	int col;
+	int row;
 	Color4f color;
 	Rectf rect;
 	bool placed;
@@ -60,6 +69,18 @@ struct Input {
 struct Player {
 	int score;
 	int hiScore;
+};
+struct Button {
+	std::string name;
+	Color4f color;
+	ButtonAction action;
+	Point2f position;
+	float size;
+	std::string iconStr;
+	std::string icon2Str;
+	utils::Texture icon;
+	utils::Texture icon2; // icon upon first click, after second click switches back to icon and so on
+	int currIcon = 1;
 };
 
 #pragma endregion myStructs
@@ -101,6 +122,7 @@ void PlacePiece();
 void UpdateLock(float dt);
 void ClearFullRows();
 bool CheckLoss(const std::vector<int>& matrix);
+void UpdateHiScore();
 
 int GetCell(int row, int col);
 void SetCell(int row, int col, int value);
@@ -110,7 +132,9 @@ bool ValidateMatrix(const std::vector<int>& pMatrix, int pRow, int pCol);
 
 void LoadResources();
 void FreeResources();
-void UpdateScoreTexture();
+void UpdateHud();
+void AddScore(Scores add);
+void DrawHud();
 
 void PrintColor(const Color4f& color);
 void UpdateSin();
