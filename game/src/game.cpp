@@ -64,9 +64,9 @@ bool paused{};
 const float blockSize{ g_WindowWidth / cols };
 std::optional<Piece> currentPiece{};
 std::vector<int> grid{};
-std::vector<Piece> pieces{};
 
 Player plr{};
+
 int displayedScore{ -1 };
 int displayedHiScore{ -1 };
 utils::Texture scoreTexture{};
@@ -120,13 +120,57 @@ std::vector<Button> buttons{
 
 #pragma endregion variables
 
+#pragma region saving
+
+std::string GetSavePath() {
+	char* preferredPath{ SDL_GetPrefPath("tdg26", "Tetris") };
+	std::string path{ std::string(preferredPath) + "save.json" };
+	SDL_free(preferredPath);
+	return path;
+}
+
+void Save(const Player& data) {
+	std::cout << "saving\n";
+	std::ofstream file(GetSavePath());
+	file << json(data).dump(4);
+}
+
+Player Load() {
+	std::ifstream file(GetSavePath());
+	if (!file) {
+		std::cout << "no save found: returning default\n";
+		return Player{};
+	}
+
+	try {
+		std::cout << "loaded successfully\n";
+		return json::parse(file).get<Player>();
+	}
+	catch (const json::exception&) {
+		std::cout << "corrupted save\n";
+		return Player{}; // corrupted or outdated save
+	}
+}
+
+void LoadPreviousGrid() {
+	grid.clear();
+	grid = plr.grid;
+}
+
+
+#pragma endregion saving
+
 #pragma region gameFunctions
 
 // Load textures and initialize other resources here.
 void Start() {
 	std::srand(static_cast<unsigned int>(time(nullptr)));
+	
+	plr = Load();
+	LoadPreviousGrid();
+
 	LoadResources();
-	Init();
+	Init(false);
 }
 
 // Draw your game objects here.
@@ -152,6 +196,14 @@ void Update(float elapsedSec)
 
 // Delete textures and free other resources here.
 void End() {
+	plr.grid = grid;
+	if (currentPiece) {
+		plr.pieceRow = currentPiece->row;
+		plr.pieceCol = currentPiece->col;
+		plr.pieceIdx = static_cast<int>(currentPiece->type);
+		plr.rotationIndex = currentPiece->rotationIndex;
+	}
+	Save(plr);
 	FreeResources();
 }
 
@@ -189,7 +241,7 @@ void OnMouseUpEvent(const SDL_MouseButtonEvent& e) {
 		switch (btn.action) {
 		case ButtonAction::newGame:
 			UpdateHiScore();
-			Init();
+			Init(true);
 			paused = false;
 			buttons[1].currIcon = 1; // restarting should also unpause the game
 			break;
@@ -239,16 +291,27 @@ int RandomInRange(int min, int max) {
 	return min + std::rand() % range;
 }
 
-void Init() {
+void Init(bool newGame) {
 	grid.clear();
-	pieces.clear();
+	//pieces.clear();
 	currentPiece.reset();
-	for (int row{}; row < rows; ++row) {
-		for (int col{}; col < cols; ++col) {
-			grid.push_back(-1);
-		}
+	if (plr.grid.size() == rows * cols && !newGame) {
+		grid = plr.grid; // get saved grid
 	}
-	NewPiece();
+	else {
+		plr.score = 0;
+		grid.assign(rows * cols, -1); // new grid
+	}
+	if (plr.pieceIdx == -1 || newGame) {
+		NewPiece();
+	}
+	else {
+		currentPiece = piecesTemplate.at(plr.pieceIdx);
+		currentPiece->row = plr.pieceRow;
+		currentPiece->col = plr.pieceCol;
+		currentPiece->rotationIndex = plr.rotationIndex;
+		currentPiece->matrix = currentPiece->matrices.at(currentPiece->rotationIndex);
+	}
 }
 void DrawGrid() {
 	for (int row{}; row < rows; ++row) {
@@ -277,6 +340,9 @@ void NewPiece() {
 	currentPiece = piecesTemplate.at(RandomInRange(0, piecesTemplate.size() - 1));
 	currentPiece->row = -1;
 	currentPiece->col = 3;
+	plr.pieceCol = currentPiece->col;
+	plr.pieceRow = currentPiece->col;
+	plr.pieceIdx = static_cast<int>(currentPiece->type);
 }
 
 void UpdatePieces(float dt) {
@@ -288,8 +354,14 @@ void UpdatePieces(float dt) {
 	//if (RandomInRange(0, 100) == 1) {
 	//	NewPiece();
 	//}
+	
 	if (!currentPiece) {
 		NewPiece();
+	}
+	else {
+		plr.pieceCol = currentPiece->col;
+		plr.pieceRow = currentPiece->col;
+		plr.pieceIdx = static_cast<int>(currentPiece->type);
 	}
 }
 
@@ -366,7 +438,7 @@ bool CheckLoss(const std::vector<int>& matrix) {
 	for (int idx{}; idx < static_cast<int>(matrix.size()); ++idx) {
 		if (matrix[idx] == 0) continue;
 		int row{ idx / 4 + currentPiece->row };
-		if (row <= maxRow) {
+		if (row < maxRow) {
 			lost = true;
 			break;
 		}
@@ -374,7 +446,7 @@ bool CheckLoss(const std::vector<int>& matrix) {
 	//std::cout << lost << std::endl;
 	if (lost) {
 		UpdateHiScore();
-		Init();
+		Init(true);
 		return true;
 	}
 	return false;
@@ -544,6 +616,7 @@ void UpdateHud() {
 
 void AddScore(Scores add) {
 	plr.score += static_cast<int>(add);
+	UpdateHiScore();
 }
 
 void DrawHud() {

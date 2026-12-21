@@ -9,6 +9,8 @@
 #include <json.hpp>
 #include <fstream>
 
+using json = nlohmann::json;
+
 #pragma region gameInformation
 
 std::string g_WindowTitle{ "Tetris" };
@@ -70,9 +72,16 @@ struct Input {
 	float cooldown;
 };
 struct Player {
-	int score;
-	int hiScore;
+	int score = 0;
+	int hiScore = 0;
+	std::vector<int> grid;
+	int pieceIdx = -1;
+	int pieceCol;
+	int pieceRow;
+	int rotationIndex;
 };
+NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(Player, score, hiScore, grid, pieceIdx, pieceCol, pieceRow, rotationIndex);
+
 struct Button {
 	std::string name;
 	Color4f color;
@@ -114,7 +123,7 @@ void UpdateInput(float dt);
 
 int RandomInRange(int min, int max);
 
-void Init();
+void Init(bool newGame);
 void DrawGrid();
 void NewPiece();
 void UpdatePieces(float dt);
@@ -142,5 +151,10 @@ void DrawHud();
 void PrintColor(const Color4f& color);
 void UpdateSin();
 float Clampf(float n, float min, float max);
+
+std::string GetSavePath();
+void Save(const Player& data);
+Player Load();
+void LoadPreviousGrid();
 
 #pragma endregion
