@@ -1,3 +1,5 @@
+#pragma once
+
 #include "game.h"
 
 const std::vector<std::vector<std::vector<int>>> pieceMatrices{

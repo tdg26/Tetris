@@ -184,12 +184,14 @@ void OnMouseUpEvent(const SDL_MouseButtonEvent& e) {
 	for (Button& btn : buttons) {
 		float width{ btn.icon.width * btn.size };
 		float height{ btn.icon.height * btn.size };
-		if (!IsPointInRect(e.x, e.y, btn.position.x - width / 2.f, btn.position.y - height / 2.f, width, height)) return;
-		std::cout << "clicked " << btn.name << std::endl;
+		if (!IsPointInRect(e.x, e.y, btn.position.x - width / 2.f, btn.position.y - height / 2.f, width, height)) continue;
+		//std::cout << "clicked " << btn.name << std::endl;
 		switch (btn.action) {
 		case ButtonAction::newGame:
 			UpdateHiScore();
 			Init();
+			paused = false;
+			buttons[1].currIcon = 1; // restarting should also unpause the game
 			break;
 		case ButtonAction::pause:
 			paused = !paused;
