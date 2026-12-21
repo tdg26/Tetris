@@ -85,7 +85,7 @@ float dropTimer{};
 const float lockDelay{ 0.5f };
 float lockTimer{};
 
-float sineF{}; // rapidly changing 0-1 float based on a sin function to add the transparnecy flashing on pieces that can't drop further but aren't locked in place yet
+float sineF{}; // rapidly changing float based on a sin function to add the transparnecy flashing on pieces that can't drop further but aren't locked in place yet
 
 const std::vector<int> columnOffsets{ 0, 1, -1, 2, -2 };
 
@@ -341,7 +341,7 @@ void NewPiece() {
 	currentPiece->row = -1;
 	currentPiece->col = 3;
 	plr.pieceCol = currentPiece->col;
-	plr.pieceRow = currentPiece->col;
+	plr.pieceRow = currentPiece->row;
 	plr.pieceIdx = static_cast<int>(currentPiece->type);
 }
 
@@ -360,7 +360,7 @@ void UpdatePieces(float dt) {
 	}
 	else {
 		plr.pieceCol = currentPiece->col;
-		plr.pieceRow = currentPiece->col;
+		plr.pieceRow = currentPiece->row;
 		plr.pieceIdx = static_cast<int>(currentPiece->type);
 	}
 }
@@ -474,7 +474,7 @@ void UpdateLock(float dt) {
 bool IsGrounded() {
 	return !ValidateTranslation(currentPiece->row + 1, currentPiece->col);
 }
-void MovePiece(MovementDirection direction) { // -1 = left, 0 = under, 1 = right
+void MovePiece(MovementDirection direction) {
 	if (!currentPiece || currentPiece->placed) return;
 	switch (direction) {
 	case MovementDirection::under: {
@@ -542,7 +542,7 @@ int GetCell(int row, int col) { // -2 = out of bounds; -1 = empty
 }
 
 void SetCell(int row, int col, int value) {
-	if (row * cols + col > rows * cols) {
+	if (row * cols + col >= rows * cols) {
 		std::cout << "out of range\n";
 		return;
 	}
@@ -568,7 +568,7 @@ bool ValidateRotation(const std::vector<int>& pMatrix) {
 		if (pMatrix[idx] == 0) continue;
 		int pColCell{ idx % 4 + currentPiece->col };
 		int pRowCell{ idx / 4 + currentPiece->row };
-		if (GetCell(pRowCell, pColCell) != -1) {
+		if (GetCell(pRowCell, pColCell) > -1) {
 			return false;
 		}
 	}
@@ -580,7 +580,7 @@ bool ValidateMatrix(const std::vector<int>& pMatrix, int pRow, int pCol) {
 		if (pMatrix[idx] == 0) continue;
 		int pColCell{ idx % 4 + pCol };
 		int pRowCell{ idx / 4 + pRow };
-		if (GetCell(pRowCell, pColCell) != -1) {
+		if (GetCell(pRowCell, pColCell) > -1) {
 			return false;
 		}
 	}
@@ -598,6 +598,8 @@ void FreeResources() {
 		DeleteTexture(n.icon);
 		DeleteTexture(n.icon2);
 	}
+	DeleteTexture(scoreTexture);
+	DeleteTexture(hiScoreTexture);
 }
 
 void UpdateHud() {
@@ -644,7 +646,7 @@ void PrintColor(const Color4f& color) {
 void UpdateSin() {
 	sineF = sinf(10.f * totalTime) / 5.f + 0.5f;
 }
-
+// tetris^2: control 2 pieces at once?
 float Clampf(float n, float min, float max) {
 	if (n > max) {
 		n = max;
