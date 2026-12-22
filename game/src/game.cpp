@@ -1,6 +1,7 @@
 #include "game.h"
 #include "matrices.h"
 
+
 using namespace utils;
 
 #pragma region variables
@@ -57,6 +58,8 @@ const std::vector<Piece> piecesTemplate{
 	},
 };
 
+std::mt19937 rng{ std::random_device{}() };
+
 const int rows{ 23 };
 const int cols{ 10 };
 const int maxRow{ 3 };
@@ -88,6 +91,8 @@ float lockTimer{};
 float sineF{}; // rapidly changing float based on a sin function to add the transparnecy flashing on pieces that can't drop further but aren't locked in place yet
 
 const std::vector<int> columnOffsets{ 0, 1, -1, 2, -2 };
+
+std::vector<int> sevenBag{}; // piece randomization: take all 7 and randomize the order
 
 std::unordered_map<SDL_Scancode, Input> input = {
 	{ SDL_Scancode::SDL_SCANCODE_W, Input{ MovementDirection::rotate, 0.35f, 0.12f } },
@@ -144,7 +149,11 @@ Player Load() {
 
 	try {
 		std::cout << "loaded successfully\n";
-		return json::parse(file).get<Player>();
+		auto parsed{ json::parse(file).get<Player>() };
+		parsed.pieceCol = Clamp(parsed.pieceCol, 0, cols-1);
+		parsed.pieceRow = Clamp(parsed.pieceRow, 0, rows-1);
+		parsed.rotationIndex = Clamp(parsed.rotationIndex, 0, 3);
+		return parsed;
 	}
 	catch (const json::exception&) {
 		std::cout << "corrupted save\n";
@@ -337,7 +346,7 @@ void DrawGrid() {
 }
 
 void NewPiece() {
-	currentPiece = piecesTemplate.at(RandomInRange(0, piecesTemplate.size() - 1));
+	currentPiece = piecesTemplate.at(GetRandomPiece());
 	currentPiece->row = -1;
 	currentPiece->col = 3;
 	plr.pieceCol = currentPiece->col;
@@ -568,7 +577,7 @@ bool ValidateRotation(const std::vector<int>& pMatrix) {
 		if (pMatrix[idx] == 0) continue;
 		int pColCell{ idx % 4 + currentPiece->col };
 		int pRowCell{ idx / 4 + currentPiece->row };
-		if (GetCell(pRowCell, pColCell) > -1) {
+		if (GetCell(pRowCell, pColCell) != -1) {
 			return false;
 		}
 	}
@@ -580,7 +589,7 @@ bool ValidateMatrix(const std::vector<int>& pMatrix, int pRow, int pCol) {
 		if (pMatrix[idx] == 0) continue;
 		int pColCell{ idx % 4 + pCol };
 		int pRowCell{ idx / 4 + pRow };
-		if (GetCell(pRowCell, pColCell) > -1) {
+		if (GetCell(pRowCell, pColCell) != -1) {
 			return false;
 		}
 	}
@@ -639,6 +648,19 @@ void DrawHud() {
 	}
 }
 
+int GetRandomPiece() {
+	if (sevenBag.empty()) {
+		for (int i{}; i < 7; ++i) {
+			sevenBag.push_back(i);
+		}
+		std::shuffle(sevenBag.begin(), sevenBag.end(), rng);
+	}
+
+	int piece{ sevenBag.back() };
+	sevenBag.pop_back();
+	return piece;
+}
+
 void PrintColor(const Color4f& color) {
 	std::cout << color.r << ", " << color.g << ", " << color.b << std::endl;
 }
@@ -646,7 +668,16 @@ void PrintColor(const Color4f& color) {
 void UpdateSin() {
 	sineF = sinf(10.f * totalTime) / 5.f + 0.5f;
 }
-// tetris^2: control 2 pieces at once?
+
+int Clamp(int n, int min, int max) {
+	if (n > max) {
+		n = max;
+	}
+	else if (n < min) {
+		n = min;
+	}
+	return n;
+}
 float Clampf(float n, float min, float max) {
 	if (n > max) {
 		n = max;

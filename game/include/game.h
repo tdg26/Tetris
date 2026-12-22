@@ -8,6 +8,8 @@
 #include <optional>
 #include <json.hpp>
 #include <fstream>
+//#include <algorithm>
+#include <random>
 
 using json = nlohmann::json;
 
@@ -148,8 +150,11 @@ void UpdateHud();
 void AddScore(Scores add);
 void DrawHud();
 
+int GetRandomPiece();
+
 void PrintColor(const Color4f& color);
 void UpdateSin();
+int Clamp(int n, int min, int max);
 float Clampf(float n, float min, float max);
 
 std::string GetSavePath();
