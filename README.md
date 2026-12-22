@@ -17,8 +17,6 @@ Inspired by [this extension which isn't updated anymore and freezes/crashes your
 ## Lacking
 - Piece saving (I don't like this)
 - Previews (aim assist in Tetris???)
-- 7-bag randomization, instead, a random piece is chosen every time. Might add this though
 - Difficulties
-- The data file can easily be altered and passing bad data (i.e. negative row/column) will probably crash the game (vector subscript out of range)
 - Data only saves on game exit, not during gameplay
 - Q/E rotating, W rotates in one direction
