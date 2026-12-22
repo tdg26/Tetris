@@ -2,6 +2,8 @@ Simple and no BS Tetris in C++ using OpenGL, SDL and [nlohmann/json](https://git
 
 Inspired by [this extension which isn't updated anymore and freezes/crashes your browser](https://addons.mozilla.org/en-US/firefox/addon/tetrys-port/)
 
+<img width="400" height="965" alt="tetris_cropped" src="https://github.com/user-attachments/assets/382e590b-319d-4d60-895f-65325e0c6579" />
+
 ## Controls
 - W: rotate piece
 - A: move to the left
