@@ -10,8 +10,6 @@
 int main(int argc, char* args[])
 {
 	
-
-
 	// seed the pseudo random number generator
 	srand(static_cast<unsigned int>(time(nullptr)));
 

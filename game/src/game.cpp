@@ -190,8 +190,6 @@ void AutoSave(float dt) {
 
 // Load textures and initialize other resources here.
 void Start() {
-	std::srand(static_cast<unsigned int>(time(nullptr)));
-	
 	plr = Load();
 	LoadPreviousGrid();
 
