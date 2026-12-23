@@ -161,5 +161,6 @@ std::string GetSavePath();
 void Save(const Player& data);
 Player Load();
 void LoadPreviousGrid();
+void AutoSave(float dt);
 
 #pragma endregion

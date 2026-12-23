@@ -13,12 +13,11 @@ Inspired by [this extension which isn't updated anymore and freezes/crashes your
 
 ## Features
 - Pieces kick into walls (i.e. rotate a vertical I-piece at the left-most column and it will rotate correctly and offset to the right to fit horizontally inside the boundaries)
-- Current score, high score, current grid and current piece saved in a JSON file in the user data directory (SDL_GetPrefPath), %appdata% on Windows
+- Current score, high score, current grid and current piece saved in a JSON file in the user data directory (SDL_GetPrefPath), %appdata% on Windows. Auto saves every 5 seconds
 - Pausing and restart buttons
 
 ## Lacking
 - Piece saving (I don't like this)
 - Previews (aim assist in Tetris???)
 - Difficulties
-- Data only saves on game exit, not during gameplay
-- Q/E rotating, W rotates in one direction
+- Q/E rotating, instead, W rotates in one direction

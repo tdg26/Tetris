@@ -87,6 +87,8 @@ float dropTimer{};
 
 const float lockDelay{ 0.5f };
 float lockTimer{};
+const float autoSaveDelay{ 5.f };
+float autoSaveTimer{};
 
 float sineF{}; // rapidly changing float based on a sin function to add the transparnecy flashing on pieces that can't drop further but aren't locked in place yet
 
@@ -135,6 +137,13 @@ std::string GetSavePath() {
 }
 
 void Save(const Player& data) {
+	plr.grid = grid;
+	if (currentPiece) {
+		plr.pieceRow = currentPiece->row;
+		plr.pieceCol = currentPiece->col;
+		plr.pieceIdx = static_cast<int>(currentPiece->type);
+		plr.rotationIndex = currentPiece->rotationIndex;
+	}
 	std::cout << "saving\n";
 	std::ofstream file(GetSavePath());
 	file << json(data).dump(4);
@@ -164,6 +173,14 @@ Player Load() {
 void LoadPreviousGrid() {
 	grid.clear();
 	grid = plr.grid;
+}
+
+void AutoSave(float dt) {
+	autoSaveTimer += dt;
+	if (autoSaveTimer >= autoSaveDelay) {
+		autoSaveTimer -= autoSaveDelay;
+		Save(plr);
+	}
 }
 
 
@@ -201,17 +218,11 @@ void Update(float elapsedSec)
 	UpdateLock(elapsedSec);
 	UpdateSin();
 	UpdateHud();
+	AutoSave(elapsedSec);
 }
 
 // Delete textures and free other resources here.
 void End() {
-	plr.grid = grid;
-	if (currentPiece) {
-		plr.pieceRow = currentPiece->row;
-		plr.pieceCol = currentPiece->col;
-		plr.pieceIdx = static_cast<int>(currentPiece->type);
-		plr.rotationIndex = currentPiece->rotationIndex;
-	}
 	Save(plr);
 	FreeResources();
 }
